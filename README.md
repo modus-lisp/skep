@@ -41,10 +41,11 @@ sbcl --load load.lisp        # bring up the whole image
 bash test/run.sh             # relay + host + auth + cli + acp oracles (64 checks)
 ```
 
-Requires SBCL + Quicklisp (`usocket`, `fast-websocket`, `websocket-driver`,
+Requires SBCL + Quicklisp (`fast-websocket`, `websocket-driver`,
 `ironclad`, `cl-ppcre`, `cl-base64`, `bordeaux-threads`), plus
-[json-simple](https://github.com/modus-lisp/json-simple) where Quicklisp can
-find it (e.g. cloned into `~/quicklisp/local-projects/`, or from the modus-lisp
+[json-simple](https://github.com/modus-lisp/json-simple) and
+[cl-transport](https://github.com/modus-lisp/cl-transport) (the relay's sockets) where
+Quicklisp can find them, or beside this checkout (e.g. cloned into `~/quicklisp/local-projects/`, or from the modus-lisp
 dist).
 
 ## Status

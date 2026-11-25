@@ -1,6 +1,6 @@
 ;;;; src/deps.lisp — where skep finds the modus-lisp libraries it builds on.
 ;;;;
-;;;; natrium, secp256k1-fast and json-simple are looked for beside this
+;;;; natrium, secp256k1-fast, json-simple and cl-transport are looked for beside this
 ;;;; checkout (../<lib>/), or under $MODUS_LISP when that is set, and registered
 ;;;; with ASDF so the QUICKLOAD / LOAD-SYSTEM calls in the other files find them.
 ;;;; Loading this file twice is harmless.
@@ -11,7 +11,7 @@
        (root (if (and env (plusp (length env)))
                  (uiop:ensure-directory-pathname env)
                  (merge-pathnames "../../" (make-pathname :name nil :type nil :defaults here)))))
-  (dolist (lib '("natrium" "secp256k1-fast" "json-simple"))
+  (dolist (lib '("natrium" "secp256k1-fast" "json-simple" "cl-transport"))
     (let ((dir (merge-pathnames (concatenate 'string lib "/") root)))
       (when (probe-file (merge-pathnames (concatenate 'string lib ".asd") dir))
         (pushnew dir asdf:*central-registry* :test #'equal)))))

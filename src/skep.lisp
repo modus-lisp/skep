@@ -24,9 +24,11 @@
   (unless (find-package :ql)
     (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
   (funcall (read-from-string "ql:quickload")
-           '(:usocket :fast-websocket :cl-ppcre :ironclad :cl-base64
+           '(:fast-websocket :cl-ppcre :ironclad :cl-base64
                   :json-simple :bordeaux-threads :websocket-driver-client)
                  :silent t)
+  ;; the relay's listener and connections: the org's sockets, not usocket
+  (funcall (read-from-string "asdf:load-system") "cl-transport/sockets")
   (let ((here (or *load-truename* *compile-file-truename*)))
     (load (merge-pathnames "nostr.lisp" here))))
 
@@ -385,7 +387,7 @@
             (when (plusp paylen) (replace frame payload :start1 o))
             frame))))))
 (defun relay-handle (sock)
-  (let* ((stream (usocket:socket-stream sock))
+  (let* ((stream (cl-transport.sockets:tcp-socket-stream sock))
          (conn (list :stream stream :wlock (sb-thread:make-mutex) :subs (make-hash-table :test 'equal)
                      :authed-pubkey nil :challenge nil)))
     (unwind-protect
@@ -405,24 +407,25 @@
                  (loop for frame = (read-ws-frame stream) while frame do (funcall parser frame))
                (serious-condition () nil))))
       (sb-thread:with-mutex (*relay-lock*) (setf *relay-conns* (remove conn *relay-conns*)))
-      (ignore-errors (usocket:socket-close sock)))))
+      (cl-transport.sockets:tcp-close sock))))
 (defun start-relay (&optional (port *relay-port*))
   (ensure-relay-key)
   (unless (and *relay-thread* (sb-thread:thread-alive-p *relay-thread*))
-    (setf *relay-listener* (usocket:socket-listen "127.0.0.1" port :reuse-address t :element-type '(unsigned-byte 8)))
+    (setf *relay-listener* (cl-transport.sockets:tcp-listen :host "127.0.0.1" :port port))
     (setf *relay-thread*
           (sb-thread:make-thread
            (lambda ()
              (handler-case
-                 (loop (let ((c (usocket:socket-accept *relay-listener* :element-type '(unsigned-byte 8))))
-                         (sb-thread:make-thread (lambda () (handler-case (relay-handle c) (serious-condition () nil)))
-                                                :name "skep-relay-conn")))
+                 (loop (let ((c (cl-transport.sockets:tcp-accept *relay-listener*)))
+                         (when c
+                           (sb-thread:make-thread (lambda () (handler-case (relay-handle c) (serious-condition () nil)))
+                                                  :name "skep-relay-conn"))))
                (serious-condition () nil)))
            :name "skep-relay-accept"))
     (format t "~&[skep] nostr relay (ws) on :~d~%" port))
   *relay-thread*)
 (defun stop-relay ()
-  (ignore-errors (when *relay-listener* (usocket:socket-close *relay-listener*)))
+  (when *relay-listener* (cl-transport.sockets:tcp-listener-close *relay-listener*))
   (ignore-errors (when (and *relay-thread* (sb-thread:thread-alive-p *relay-thread*))
                    (sb-thread:terminate-thread *relay-thread*)))
   (setf *relay-thread* nil *relay-listener* nil))
