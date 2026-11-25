@@ -42,10 +42,11 @@ bash test/run.sh             # relay + host + auth + cli + acp oracles (64 check
 ```
 
 Requires SBCL + Quicklisp (`fast-websocket`, `websocket-driver`,
-`ironclad`, `cl-ppcre`, `cl-base64`, `bordeaux-threads`), plus
-[json-simple](https://github.com/modus-lisp/json-simple) and
-[cl-transport](https://github.com/modus-lisp/cl-transport) (the relay's sockets) where
-Quicklisp can find them, or beside this checkout (e.g. cloned into `~/quicklisp/local-projects/`, or from the modus-lisp
+`ironclad`, `cl-base64`, `bordeaux-threads`), plus
+[json-simple](https://github.com/modus-lisp/json-simple),
+[cl-transport](https://github.com/modus-lisp/cl-transport) (the relay's sockets) and
+[comb](https://github.com/modus-lisp/comb) (regexes) where Quicklisp can
+find them, or beside this checkout (e.g. cloned into `~/quicklisp/local-projects/`, or from the modus-lisp
 dist).
 
 ## Status

@@ -24,7 +24,7 @@
   (unless (find-package :ql)
     (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
   (funcall (read-from-string "ql:quickload")
-           '(:fast-websocket :cl-ppcre :ironclad :cl-base64
+           '(:fast-websocket :comb :ironclad :cl-base64
                   :json-simple :bordeaux-threads :websocket-driver-client)
                  :silent t)
   ;; the relay's listener and connections: the org's sockets, not usocket
@@ -35,7 +35,7 @@
 (defpackage #:skep
   (:use #:cl)
   (:local-nicknames (#:json #:json-simple) (#:ic #:ironclad)
-                    (#:ppcre #:cl-ppcre) (#:n #:skep.nostr)
+                    (#:n #:skep.nostr)
                     (#:wsd #:websocket-driver))
   (:export #:start-relay #:stop-relay #:*relay-port* #:relay-url #:reset-store!
            #:*events* #:all-stored-events #:event-count
@@ -151,7 +151,7 @@
                  (= (aref buf (- (length buf) 2)) 13) (= (aref buf (- (length buf) 1)) 10))
         (return))
       (when (> (length buf) 65536) (return)))
-    (let* ((lines (ppcre:split "\\r\\n" (sb-ext:octets-to-string buf :external-format :latin-1)))
+    (let* ((lines (comb:split "\\r\\n" (sb-ext:octets-to-string buf :external-format :latin-1)))
            (req-line (first lines)) (out '()))
       (dolist (l (cdr lines))
         (let ((c (position #\: l)))
