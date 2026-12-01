@@ -8,26 +8,28 @@
 ;;;;     streaming (the bidirectional path a naive blocking client would deadlock),
 ;;;;   - the whole thing wired as skep.host:*answer-fn* runs the full channel loop
 ;;;;     with the agent OUT of process.
-;;;; Exit 0 iff all pass.   sbcl --script test/acp-client-test.lisp
+;;;; Exit 0 iff all pass.   $LISP --script test/acp-client-test.lisp
 
 (let ((here (or *load-truename* *compile-file-truename*)))
-  (load (merge-pathnames "../src/acp-client.lisp" here))
-  (load (merge-pathnames "../src/host.lisp" here)))
+  (unless (find-package "SKEP.ACP") (load (merge-pathnames "../src/acp-client.lisp" here)))
+  (unless (find-package "SKEP.HOST") (load (merge-pathnames "../src/host.lisp" here))))
 (defpackage #:skep-acp-test
   (:use #:cl) (:local-nicknames (#:skep #:skep) (#:acp #:skep.acp)
                                 (#:host #:skep.host) (#:n #:skep.nostr)))
 (in-package #:skep-acp-test)
 
-(defvar *fails* 0)
+(defparameter *fails* 0)
 (defmacro check (name form)
   `(handler-case (if ,form (format t "  ok   ~A~%" ,name)
                      (progn (incf *fails*) (format t "  FAIL ~A~%" ,name)))
      (error (e) (incf *fails*) (format t "  ERR  ~A: ~A~%" ,name e))))
 
+;; the stub agent runs on the same Lisp as the tests
+(defparameter *lisp* (or (uiop:getenv "LISP") "sbcl"))
 (defparameter *stub*
   (namestring (merge-pathnames "stub-acp-agent.lisp"
                                (or *load-truename* *compile-file-truename*))))
-(defun spawn-stub () (acp:make-client "sbcl" :args (list "--script" *stub*)))
+(defun spawn-stub () (acp:make-client *lisp* :args (list "--script" *stub*)))
 
 (format t "~&== initialize handshake ==~%")
 (let ((cl (spawn-stub)))
@@ -63,7 +65,7 @@
 (skep:reset-store!)
 (skep:start-relay skep:*relay-port*)
 (sleep 0.4)
-(multiple-value-bind (fn cl) (acp:make-acp-answer-fn "sbcl" :args (list "--script" *stub*)
+(multiple-value-bind (fn cl) (acp:make-acp-answer-fn *lisp* :args (list "--script" *stub*)
                                                     :system "skep channel agent")
   (unwind-protect
        (let* ((human (n:gen-key)) (agent (n:gen-key))
@@ -93,4 +95,6 @@
     (skep:stop-relay)))
 
 (format t "~&~%acp-client-test: ~A failure~:P~%" *fails*)
-(sb-ext:exit :code (if (zerop *fails*) 0 1))
+;; An error, not an exit: run on its own this still exits non-zero, and in bin/test's
+;; image it fails the suite.
+(when (plusp *fails*) (error "acp-client-test: ~d failure~:p" *fails*))

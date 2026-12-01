@@ -3,12 +3,17 @@ on: [push, pull_request]
 
 # ONE PLATFORM: pure Common Lisp, no FFI, no platform calls.
 #
-# skep is not an ASDF system — it has no .asd at all, and load.lisp loads its sources
-# in order.  Its suite is test/run.sh, which runs six oracles and exits non-zero if any
-# fails.  That already existed and was already green; nothing was running it.
+# skep's sources load themselves in order (skep.asd's LOAD-OP does what load.lisp does).
+# Its suite is bin/test: (asdf:test-system "skep"), six oracles in one image, which
+# exits non-zero if any check fails.
 jobs:
   gates:
     runs-on: ubuntu-latest
+    # A hang is a failure, not a 6-hour run.
+    timeout-minutes: 15
+    # The Lisp every step and every bin/ command runs on.
+    env:
+      LISP: sbcl
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,7 +46,7 @@ jobs:
           for attempt in 1 2 3; do
             rm -rf ~/quicklisp
             curl -sSLo /tmp/quicklisp.lisp https://beta.quicklisp.org/quicklisp.lisp || { sleep 5; continue; }
-            sbcl --non-interactive --load /tmp/quicklisp.lisp \
+            $LISP --non-interactive --load /tmp/quicklisp.lisp \
                  --eval '(quicklisp-quickstart:install :path "~/quicklisp/")' \
                  --eval '(ql-util:without-prompting (ql:add-to-init-file))' && break
             echo "quicklisp install attempt $attempt failed; retrying"
@@ -49,8 +54,13 @@ jobs:
           done
           # json-simple is a modus-lisp sibling, not on Quicklisp: local-projects.
           ln -s "$GITHUB_WORKSPACE/json-simple" ~/quicklisp/local-projects/json-simple
-          sbcl --non-interactive --eval '(ql:quickload (list :fast-websocket :ironclad :cl-base64 :json-simple :bordeaux-threads :websocket-driver-client))'
+          $LISP --non-interactive --eval '(ql:quickload (list :fast-websocket :ironclad :cl-base64 :json-simple :bordeaux-threads :websocket-driver-client))'
 
-      - name: Oracles
+      - name: Tests
         working-directory: skep
-        run: bash test/run.sh
+        run: bin/test
+
+      # The command a person (or an agent) types, started the way they start it.
+      - name: Command
+        working-directory: skep
+        run: bin/buzz --help

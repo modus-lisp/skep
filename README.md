@@ -37,17 +37,38 @@ goose, or claude-code — anything that speaks the
 ## Run
 
 ```sh
-sbcl --load load.lisp        # bring up the whole image
-bash test/run.sh             # relay + host + auth + cli + acp oracles (64 checks)
+bin/test                     # every oracle, offline (relays on 127.0.0.1); about a minute
+bin/buzz --help              # the buzz-compatible send command
+$LISP --load load.lisp       # bring up the whole image (or (asdf:load-system "skep"))
 ```
+
+Both bin files are Lisp that runs on `$LISP` (default `sbcl`): `LISP=modus bin/test`.
+`bin/test` runs `(asdf:test-system "skep")`: the relay, host, auth, CLI, ACP-client
+and NIP-29 oracles in `test/`, in one image.  Each oracle also runs on its own,
+`$LISP --script test/relay-test.lisp`.  In a running image,
+`(skep.cli:main '("--help"))` is `bin/buzz` without a process.
+
+```
+usage: buzz messages send --channel ID --content TEXT [options]
+  --reply-to ID  --mention PUBKEY (repeatable)  --relay URL  --private-key KEY
+environment: BUZZ_RELAY_URL  BUZZ_PRIVATE_KEY  BUZZ_AUTH_TAG  LISP
+```
+
+It exits 0 when the relay took the event, 1 when the publish failed, and 2 on a bad
+argument.
+
+The interop harnesses, `test/interop-buzz.sh` and `test/interop-buzz-acp.sh`, need
+Block's `buzz` and `buzz-acp` binaries, so they stay out of `bin/test`: build those
+and run the scripts by hand (below).
 
 Requires SBCL + Quicklisp (`fast-websocket`, `websocket-driver`,
 `ironclad`, `cl-base64`, `bordeaux-threads`), plus
+[natrium](https://github.com/modus-lisp/natrium),
+[secp256k1-fast](https://github.com/modus-lisp/secp256k1-fast),
 [json-simple](https://github.com/modus-lisp/json-simple),
 [cl-transport](https://github.com/modus-lisp/cl-transport) (the relay's sockets) and
-[comb](https://github.com/modus-lisp/comb) (regexes) where Quicklisp can
-find them, or beside this checkout (e.g. cloned into `~/quicklisp/local-projects/`, or from the modus-lisp
-dist).
+[comb](https://github.com/modus-lisp/comb) (regexes) beside this checkout, which is
+where `bin/test` and `bin/buzz` look for them.
 
 ## Status
 

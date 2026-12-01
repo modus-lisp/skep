@@ -5,15 +5,15 @@
 ;;;;   - parse-args splits buzz-style positionals + repeated --flags.
 ;;;;   - send-message signs a well-formed kind-9 that round-trips on the relay.
 ;;;;   - main "messages send …" drives the same path end to end.
-;;;; Exit 0 iff all pass.   sbcl --script test/cli-test.lisp
+;;;; Exit 0 iff all pass.   $LISP --script test/cli-test.lisp
 
 (let ((here (or *load-truename* *compile-file-truename*)))
-  (load (merge-pathnames "../src/cli.lisp" here)))
+  (unless (find-package "SKEP.CLI") (load (merge-pathnames "../src/cli.lisp" here))))
 (defpackage #:skep-cli-test
   (:use #:cl) (:local-nicknames (#:skep #:skep) (#:cli #:skep.cli) (#:n #:skep.nostr)))
 (in-package #:skep-cli-test)
 
-(defvar *fails* 0)
+(defparameter *fails* 0)
 (defmacro check (name form)
   `(handler-case (if ,form (format t "  ok   ~A~%" ,name)
                      (progn (incf *fails*) (format t "  FAIL ~A~%" ,name)))
@@ -81,6 +81,26 @@
                                           (equal (aref tg 1) (skep:id-of *anchor*))))))
       (check "reply verifies" (and reply (n:verify-event reply))))))
 
+(format t "~&== bin/buzz's usage and exit codes ==~%")
+(flet ((call (&rest args)
+         (let* ((err (make-string-output-stream)) (code nil)
+                (out (with-output-to-string (*standard-output*)
+                       (let ((*error-output* err)) (setf code (cli:main args))))))
+           (values code out (get-output-stream-string err)))))
+  (dolist (flag '("--help" "-h"))
+    (multiple-value-bind (code out) (call flag)
+      (check (format nil "~a: usage on stdout, exit 0" flag)
+             (and (eql code 0) (search "usage: buzz" out)))))
+  (multiple-value-bind (code out err) (call "channels" "delete")
+    (check "an unimplemented command: usage on stderr, exit 2"
+           (and (eql code 2) (string= out "") (search "usage: buzz" err))))
+  (multiple-value-bind (code out err) (call "messages" "send" "--chanel" "x")
+    (check "an unknown option: usage on stderr, exit 2"
+           (and (eql code 2) (string= out "") (search "usage: buzz" err))))
+  (check "no arguments: exit 2" (eql 2 (call))))
+
 (skep:stop-relay)
 (format t "~&~%cli-test: ~A failure~:P~%" *fails*)
-(sb-ext:exit :code (if (zerop *fails*) 0 1))
+;; An error, not an exit: run on its own this still exits non-zero, and in bin/test's
+;; image it fails the suite.
+(when (plusp *fails*) (error "cli-test: ~d failure~:p" *fails*))

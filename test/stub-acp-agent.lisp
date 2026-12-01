@@ -6,7 +6,7 @@
 ;;;; end_turn. If the prompt text contains "please run", it first sends a
 ;;;; session/request_permission request and waits for the client's response
 ;;;; BEFORE finishing — exercising the bidirectional / mid-turn-permission path.
-;;;; Writes ONLY JSON-RPC to stdout.  Run:  sbcl --script stub-acp-agent.lisp
+;;;; Writes ONLY JSON-RPC to stdout.  Run:  $LISP --script stub-acp-agent.lisp
 
 (require :asdf)
 (unless (find-package :ql) (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))

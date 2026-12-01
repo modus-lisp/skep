@@ -8,13 +8,13 @@
 ;;;;   - a private channel's events fan out ONLY to a NIP-42-authed member: an
 ;;;;     unauthed reader and an authed non-member both see nothing; a member sees it.
 ;;;;   - open channels stay public (unauthed reads still work).
-;;;; Exit 0 iff all pass.   sbcl --script test/auth-test.lisp
+;;;; Exit 0 iff all pass.   $LISP --script test/auth-test.lisp
 
 (let ((here (or *load-truename* *compile-file-truename*)))
-  (load (merge-pathnames "../src/skep.lisp" here)))
+  (unless (find-package "SKEP") (load (merge-pathnames "../src/skep.lisp" here))))
 (in-package #:skep)
 
-(defvar *fails* 0)
+(defparameter *fails* 0)
 (defmacro check (name form)
   `(handler-case (if ,form (format t "  ok   ~A~%" ,name)
                      (progn (incf *fails*) (format t "  FAIL ~A~%" ,name)))
@@ -77,4 +77,6 @@
 
 (stop-relay)
 (format t "~&~%auth-test: ~A failure~:P~%" *fails*)
-(sb-ext:exit :code (if (zerop *fails*) 0 1))
+;; An error, not an exit: run on its own this still exits non-zero, and in bin/test's
+;; image it fails the suite.
+(when (plusp *fails*) (error "auth-test: ~d failure~:p" *fails*))

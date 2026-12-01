@@ -6,15 +6,15 @@
 ;;;; that mentions the human. Proves the watch→answer→reply wiring end to end on
 ;;;; our own relay. Exit 0 iff all pass.
 ;;;;
-;;;;   sbcl --script test/host-test.lisp
+;;;;   $LISP --script test/host-test.lisp
 
 (let ((here (or *load-truename* *compile-file-truename*)))
-  (load (merge-pathnames "../src/host.lisp" here)))
+  (unless (find-package "SKEP.HOST") (load (merge-pathnames "../src/host.lisp" here))))
 (defpackage #:skep-host-test
   (:use #:cl) (:local-nicknames (#:skep #:skep) (#:host #:skep.host) (#:n #:skep.nostr)))
 (in-package #:skep-host-test)
 
-(defvar *fails* 0)
+(defparameter *fails* 0)
 (defmacro check (name form)
   `(handler-case (if ,form (format t "  ok   ~A~%" ,name)
                      (progn (incf *fails*) (format t "  FAIL ~A~%" ,name)))
@@ -84,4 +84,6 @@
 
 (skep:stop-relay)
 (format t "~&~%host-test: ~A failure~:P~%" *fails*)
-(sb-ext:exit :code (if (zerop *fails*) 0 1))
+;; An error, not an exit: run on its own this still exits non-zero, and in bin/test's
+;; image it fails the suite.
+(when (plusp *fails*) (error "host-test: ~d failure~:p" *fails*))

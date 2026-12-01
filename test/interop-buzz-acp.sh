@@ -21,7 +21,7 @@ if [ ! -x "$BUZZ_ACP" ] || [ ! -x "$BUZZ" ]; then
 fi
 fails=0; ok(){ echo "  ok   $1"; }; bad(){ echo "  FAIL $1"; fails=$((fails+1)); }
 
-lisp(){ local f; f=$(mktemp /tmp/skep-acp-XXXX.lisp); printf '%s\n' "$1" > "$f"; sbcl --script "$f" 2>/dev/null; rm -f "$f"; }
+lisp(){ local f; f=$(mktemp /tmp/skep-acp-XXXX.lisp); printf '%s\n' "$1" > "$f"; "${LISP:-sbcl}" --script "$f" 2>/dev/null; rm -f "$f"; }
 # fresh keypairs (agent = the buzz-acp identity; human = the poster)
 readarray -t K < <(lisp "(load \"$REPO/src/skep.lisp\")(in-package #:skep)(dolist (w '(a h))(multiple-value-bind (s p n)(n:gen-key)(declare (ignore n))(format t \"~a ~a~%\" (ironclad:byte-array-to-hex-string s) p)))")
 AGENT_PRIV=${K[0]% *}; AGENT_PUB=${K[0]#* }; HUMAN_PRIV=${K[1]% *}
@@ -42,7 +42,7 @@ CH=$(echo "$CREATE" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 
 # real buzz-acp -> skep, driving the posting stub agent
 export BUZZ_PRIVATE_KEY=$AGENT_PRIV BUZZ_RELAY_URL=ws://127.0.0.1:$PORT BUZZ_CLI_BIN="$BUZZ"
-export BUZZ_ACP_AGENT_COMMAND=sbcl BUZZ_ACP_AGENT_ARGS="--script,$REPO/test/posting-stub-agent.lisp"
+export BUZZ_ACP_AGENT_COMMAND="${LISP:-sbcl}" BUZZ_ACP_AGENT_ARGS="--script,$REPO/test/posting-stub-agent.lisp"
 export BUZZ_ACP_RESPOND_TO=anyone BUZZ_ACP_SUBSCRIBE=all RUST_LOG=info
 "$BUZZ_ACP" >/tmp/skep-buzzacp.log 2>&1 & ACP=$!; sleep 11
 grep -q 'subscribed to channel' /tmp/skep-buzzacp.log && ok "buzz-acp connected + NIP-42 auth + subscribed to channel" \

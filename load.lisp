@@ -1,5 +1,5 @@
 ;;;; load.lisp — load the whole skep image.
-;;;;   sbcl --load load.lisp
+;;;;   $LISP --load load.lisp      (or (asdf:load-system "skep"))
 ;;;; Brings up the Nostr client, the relay + NIP-29 model, the ACP host, and the
 ;;;; buzz-compatible CLI. Then e.g. (skep:start-relay) or (skep.host:start).
 (let ((here (or *load-truename* *compile-file-truename*)))

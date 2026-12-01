@@ -5,13 +5,13 @@
 ;;;; addressable events — 39000 (metadata), 39001 (admins), 39002 (members) —
 ;;;; that buzz-acp discovers (query 39002 by #p, read channel from the `d` tag).
 ;;;; No buzz binary needed. Exit 0 iff all pass.
-;;;;   sbcl --script test/nip29-test.lisp
+;;;;   $LISP --script test/nip29-test.lisp
 
 (let ((here (or *load-truename* *compile-file-truename*)))
-  (load (merge-pathnames "../src/skep.lisp" here)))
+  (unless (find-package "SKEP") (load (merge-pathnames "../src/skep.lisp" here))))
 (in-package #:skep)
 
-(defvar *fails* 0)
+(defparameter *fails* 0)
 (defmacro check (name form)
   `(handler-case (if ,form (format t "  ok   ~A~%" ,name)
                      (progn (incf *fails*) (format t "  FAIL ~A~%" ,name)))
@@ -83,4 +83,6 @@
 
 (stop-relay)
 (format t "~&~%nip29-test: ~A failure~:P~%" *fails*)
-(sb-ext:exit :code (if (zerop *fails*) 0 1))
+;; An error, not an exit: run on its own this still exits non-zero, and in bin/test's
+;; image it fails the suite.
+(when (plusp *fails*) (error "nip29-test: ~d failure~:p" *fails*))

@@ -28,7 +28,7 @@ cat > /tmp/skep-interop-up.lisp <<LISP
 (load "$(pwd)/src/skep.lisp")
 (in-package #:skep) (start-relay $PORT) (loop (sleep 3600))
 LISP
-sbcl --script /tmp/skep-interop-up.lisp >/tmp/skep-interop.log 2>&1 &
+"${LISP:-sbcl}" --script /tmp/skep-interop-up.lisp >/tmp/skep-interop.log 2>&1 &
 SKEP=$!; trap 'kill $SKEP 2>/dev/null' EXIT
 sleep 6
 
@@ -48,7 +48,7 @@ cat > /tmp/skep-interop-post.lisp <<LISP
 (let* ((k (n:gen-key)) (ev (build-message k "$CH" "authored by skep itself")))
   (post-message ev :url "ws://127.0.0.1:$PORT"))
 LISP
-sbcl --script /tmp/skep-interop-post.lisp >/dev/null 2>&1
+"${LISP:-sbcl}" --script /tmp/skep-interop-post.lisp >/dev/null 2>&1
 GET2=$(timeout 30 "$BUZZ" --relay http://127.0.0.1:$PORT --private-key $HEX messages get --channel $CH 2>&1)
 echo "$GET2" | grep -q 'authored by skep itself' && ok "real buzz reads a skep-authored event" || bad "buzz get2 ($GET2)"
 

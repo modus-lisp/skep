@@ -6,13 +6,13 @@
 ;;;; filtered by #h; #p mention-routing tag survives; NIP-10 threading tags are
 ;;;; preserved; a bad-signature event is rejected. Exit 0 iff all pass.
 ;;;;
-;;;;   sbcl --script test/relay-test.lisp
+;;;;   $LISP --script test/relay-test.lisp
 
 (let ((here (or *load-truename* *compile-file-truename*)))
-  (load (merge-pathnames "../src/skep.lisp" here)))
+  (unless (find-package "SKEP") (load (merge-pathnames "../src/skep.lisp" here))))
 (in-package #:skep)
 
-(defvar *fails* 0)
+(defparameter *fails* 0)
 (defmacro check (name form)
   `(handler-case (if ,form (format t "  ok   ~A~%" ,name)
                      (progn (incf *fails*) (format t "  FAIL ~A~%" ,name)))
@@ -76,4 +76,6 @@
 
 (stop-relay)
 (format t "~&~%relay-test: ~A failure~:P~%" *fails*)
-(sb-ext:exit :code (if (zerop *fails*) 0 1))
+;; An error, not an exit: run on its own this still exits non-zero, and in bin/test's
+;; image it fails the suite.
+(when (plusp *fails*) (error "relay-test: ~d failure~:p" *fails*))

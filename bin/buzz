@@ -1,8 +1,24 @@
-#!/usr/bin/env bash
-# skep's buzz-compatible CLI. Put this on an ACP agent's PATH (buzz-acp style) so
-# the agent can reply into a channel with the exact command it uses in real Buzz:
-#   buzz messages send --channel <uuid> --text <str> [--reply-to <id>] [--mention <pk>]…
-# Reads BUZZ_RELAY_URL / BUZZ_PRIVATE_KEY / BUZZ_AUTH_TAG from the env.
-set -euo pipefail
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../src" && pwd)"
-exec sbcl --noinform --disable-ldb --script "$DIR/buzz-main.lisp" "$@"
+":" ; exec "${LISP:-sbcl}" --script "$0" "$@"
+;;;; bin/buzz — skep's buzz-compatible CLI.  `bin/buzz --help'.
+;;;;
+;;;; Put this on an ACP agent's PATH (buzz-acp style) so the agent can reply into a
+;;;; channel with the exact command it uses in real Buzz:
+;;;;   buzz messages send --channel <uuid> --text <str> [--reply-to <id>] [--mention <pk>]…
+;;;; Reads BUZZ_RELAY_URL / BUZZ_PRIVATE_KEY / BUZZ_AUTH_TAG from the environment.
+;;;;
+;;;; The first line is for sh: it runs this file with $LISP (default sbcl).  To Lisp it is
+;;;; a string and a comment, so the file is also plain Lisp: LOAD it in a running image.
+
+(require :asdf)
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  ;; the repo's parent: the workspace, or CI's checkout directory with the siblings
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
+;; stdout is the command's answer (JSON), so loading says nothing on it
+(handler-bind ((warning #'muffle-warning))
+  (let ((*standard-output* (make-broadcast-stream))) (asdf:load-system "skep")))
+
+(uiop:quit (uiop:symbol-call '#:skep.cli '#:main (uiop:command-line-arguments)))

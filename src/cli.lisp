@@ -18,7 +18,7 @@
   (:use #:cl)
   (:local-nicknames (#:skep #:skep) (#:n #:skep.nostr) (#:ic #:ironclad)
                     (#:json #:json-simple) (#:b32 #:skep.crypto.bech32))
-  (:export #:parse-secret #:send-message #:parse-args #:main))
+  (:export #:parse-secret #:send-message #:parse-args #:main #:usage))
 (in-package #:skep.cli)
 
 ;;; ---------------------------- key parsing -----------------------------
@@ -75,30 +75,71 @@
     (maphash (lambda (k vs) (setf (gethash k flags) (nreverse vs))) flags)
     (values (nreverse pos) flags)))
 
+(defun usage (stream)
+  (format stream "usage: buzz messages send --channel ID --content TEXT [options]
+
+Sign a NIP-29 chat message (kind 9) and publish it to a skep or Buzz relay, the way
+an agent replies into a channel with real Buzz's `buzz' command.  Prints the event
+id as JSON.  Only `messages send' is implemented.
+
+options:
+  --channel ID        the channel (NIP-29 group) to post to
+  --content TEXT      the message text (--text is the same)
+  --reply-to ID       thread the message under this event (NIP-10)
+  --mention PUBKEY    mention a pubkey (a p tag); repeat for more
+  --relay URL         the relay (default: $BUZZ_RELAY_URL, else ws://localhost:3000)
+  --private-key KEY   64-hex or nsec1 secret key (default: $BUZZ_PRIVATE_KEY)
+  -h, --help          this text
+
+environment:
+  BUZZ_RELAY_URL      the relay URL
+  BUZZ_PRIVATE_KEY    the signing key, 64-hex or nsec1
+  BUZZ_AUTH_TAG       an auth tag (JSON array) to add to the event
+  LISP                the Lisp bin/buzz runs on (default: sbcl)
+"))
+
+(defun usage-error (fmt &rest args)
+  "A bad argument: one line and the usage on stderr, exit code 2."
+  (format *error-output* "buzz: ~?~%~%" fmt args)
+  (usage *error-output*)
+  2)
+
 (defun main (argv)
-  "Entry point: `messages send …`. Returns a Unix exit code."
+  "Entry point: `messages send …`.  Returns an exit code: 0 sent, 1 the publish failed,
+2 a bad argument."
+  (when (intersection argv '("-h" "--help") :test #'string=)
+    (usage *standard-output*)
+    (return-from main 0))
   (multiple-value-bind (pos flags) (parse-args argv)
     (flet ((flag1 (k) (first (gethash k flags))))
+      (let ((unknown (loop for k being the hash-keys of flags
+                           unless (member k '("channel" "content" "text" "reply-to" "mention"
+                                              "relay" "private-key")
+                                          :test #'string=)
+                             collect k)))
+        (when unknown
+          (return-from main (usage-error "unknown option --~a" (first unknown)))))
       (cond
-        ((and (equal (first pos) "messages") (equal (second pos) "send"))
+        ((and (equal (first pos) "messages") (equal (second pos) "send") (null (cddr pos)))
          (let ((channel (flag1 "channel")) (text (or (flag1 "content") (flag1 "text")))
                (reply (flag1 "reply-to")) (mentions (gethash "mention" flags))
                (relay (or (flag1 "relay") (sb-ext:posix-getenv "BUZZ_RELAY_URL")))
                (pk (or (flag1 "private-key") (sb-ext:posix-getenv "BUZZ_PRIVATE_KEY"))))
            (unless (and channel text pk)
-             (format *error-output* "usage: messages send --channel <id> --content <str> ~
-                                     [--reply-to <id>] [--mention <pk>]…  ~
-                                     (needs BUZZ_PRIVATE_KEY)~%")
-             (return-from main 2))
-           (multiple-value-bind (ev ok)
-               (send-message :channel channel :text text :reply-to reply
-                             :mention mentions :private-key pk :relay relay
-                             :auth-tag (auth-tag-from-env))
-             (let ((h (make-hash-table :test 'equal)))
-               (setf (gethash "id" h) (skep:id-of ev) (gethash "channel" h) channel
-                     (gethash "ok" h) (and ok t))
-               (format t "~a~%" (n:json h)))
-             (if ok 0 (progn (format *error-output* "publish failed: relay ~a unreachable?~%"
-                                     (or relay (sb-ext:posix-getenv "BUZZ_RELAY_URL") "ws://localhost:3000"))
-                             3)))))
-        (t (format *error-output* "skep buzz-CLI: only `messages send` is implemented~%") 1)))))
+             (return-from main
+               (usage-error "messages send needs --channel, --content and a key (BUZZ_PRIVATE_KEY)")))
+           (handler-case
+               (multiple-value-bind (ev ok)
+                   (send-message :channel channel :text text :reply-to reply
+                                 :mention mentions :private-key pk :relay relay
+                                 :auth-tag (auth-tag-from-env))
+                 (let ((h (make-hash-table :test 'equal)))
+                   (setf (gethash "id" h) (skep:id-of ev) (gethash "channel" h) channel
+                         (gethash "ok" h) (and ok t))
+                   (format t "~a~%" (n:json h)))
+                 (if ok 0 (progn (format *error-output* "buzz: publish failed: relay ~a unreachable?~%"
+                                         (or relay "ws://localhost:3000"))
+                                 1)))
+             (error (e) (format *error-output* "buzz: ~a~%" e) 1))))
+        ((null pos) (usage-error "no command given"))
+        (t (usage-error "only `messages send' is implemented, not ~{~a~^ ~}" pos))))))
