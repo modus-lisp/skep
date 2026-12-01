@@ -2,7 +2,7 @@
 ;;;;
 ;;;; skep's sources load themselves, in order, as load.lisp does: each file LOADs the
 ;;;; ones it needs, src/deps.lisp registers the modus-lisp siblings, and src/skep.lisp
-;;;; and src/nostr.lisp quickload the third-party libraries.  So the system has no
+;;;; and src/nostr.lisp REQUIRE the third-party libraries.  So the system has no
 ;;;; compiled components; LOAD-OP loads the sources the way load.lisp always has.
 
 (defsystem "skep"

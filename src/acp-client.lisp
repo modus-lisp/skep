@@ -21,7 +21,7 @@
   (load (merge-pathnames "deps.lisp" (or *load-truename* *compile-file-truename*)))
   (unless (find-package :ql)
     (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
-  (funcall (read-from-string "ql:quickload") '(:json-simple) :silent t))
+  (require :json-simple))
 
 (defpackage #:skep.acp
   (:use #:cl)

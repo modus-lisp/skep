@@ -23,10 +23,8 @@
   (load (merge-pathnames "deps.lisp" (or *load-truename* *compile-file-truename*)))
   (unless (find-package :ql)
     (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
-  (funcall (read-from-string "ql:quickload")
-           '(:fast-websocket :comb :ironclad :cl-base64
-                  :json-simple :bordeaux-threads :websocket-driver-client)
-                 :silent t)
+  (mapc #'require '(:fast-websocket :comb :ironclad :cl-base64
+                     :json-simple :bordeaux-threads :websocket-driver-client))
   ;; the relay's listener and connections: the org's sockets, not usocket
   (funcall (read-from-string "asdf:load-system") "cl-transport/sockets")
   (let ((here (or *load-truename* *compile-file-truename*)))
